@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+.setup/
+__pycache__/
+.env*
+*.local
