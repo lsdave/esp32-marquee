@@ -1,6 +1,6 @@
 {
   "target": "esp32-wroom-4mb-marquee",
-  "build": 1,
-  "size": 1088736,
-  "sha256": "90247fae00d20efec07c91d01dcdae506864d5bc4a99d59c54788444fa4be017"
+  "build": 2,
+  "size": 1088704,
+  "sha256": "0318df4db477ed645f447af354a14465252aa27da63edca582e6f734f9ba872a"
 }
