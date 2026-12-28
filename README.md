@@ -1,4 +1,4 @@
-# Marquee Web · ESP32-WROOM · COM6
+# 8 x 32 LED PIXEL MARQUEE for ESP32
 Standalone firmware for a 32 × 8 WS2812B display with an on-device playlist editor, weather, market quotes, animated icons and Q-SYS UDP interrupts. Inspired by [PixelIt](https://pixelit-project.github.io/). No MQTT broker or Node-RED server is required.
 
 For an existing Marquee Web installation, download [Marquee-Web.bin](Marquee-Web.bin) and upload it under Firmware update. For first-time USB installation, download the full repository ZIP and follow the instructions below.
