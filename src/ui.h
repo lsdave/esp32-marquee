@@ -62,7 +62,11 @@ textarea{display:block;background:#101417;border:1px solid #405059;border-radius
 <details><summary>Weather &amp; clock</summary><div id="wx" class="grid"></div><p>Weather by Open-Meteo · CC BY 4.0. Use a POSIX time zone such as UTC0 or EST5EDT,M3.2.0,M11.1.0.</p></details>
 <details><summary>Stocks &amp; crypto</summary><p>Up to five USD symbols per feed, separated by commas.</p><div id="quotes" class="grid"></div><label><input type="checkbox" id="forget"> Remove saved Finnhub token</label></details>
 <details><summary>Wi-Fi &amp; security</summary><p>Leave passwords blank to keep them. Leave the static IP blank for DHCP. Use a trusted network because HTTP is unencrypted.</p><div class="grid" id="net"></div><label><input id="openwifi" type="checkbox"> Clear Wi-Fi password for an open network</label></details>
-<details><summary>Firmware update</summary><p>Choose only a trusted Marquee application .bin for ESP32-WROOM. Keep power connected throughout.</p><input type="file" id="file" accept=".bin"><br><button id="update">Install firmware</button></details>
+<details><summary>Firmware update</summary>
+<p id="buildInfo">Reading build…</p>
+<div class="row"><button class="primary" id="checkGit" disabled>Check GitHub</button><button id="installGit" hidden>Install update</button></div>
+<p id="gitInfo" role="status">Source · lsdave/esp32-marquee on GitHub</p>
+<h2>Manual upload</h2><p>Choose only a trusted Marquee application .bin for ESP32-WROOM. Keep power connected throughout.</p><input type="file" id="file" accept=".bin"><br><button id="update">Install firmware</button></details>
 <footer><span id="notice">Changes save on the ESP32</span><button class="primary" id="save" disabled>Save &amp; restart</button></footer>
 <dialog id="editor" aria-labelledby="editTitle">
 <header><h2 id="editTitle">New message</h2><button id="cancelEdit">Cancel</button></header>
@@ -336,6 +340,7 @@ async function init(){
  field('quotes','token','Finnhub API token','password');field('quotes','stocks','Finnhub stocks');num('quotes','market','Stock refresh minutes',1,1440);field('quotes','coins','Coinbase crypto');num('quotes','crypto','Crypto refresh minutes',1,1440)
  field('net','ssid','2.4 GHz network');field('net','pass','Wi-Fi password','password');field('net','admin','New admin password · 12–48','password')
  for(let [k,t] of Object.entries({ip:'Static IP',gateway:'Gateway',mask:'Subnet mask',dns:'DNS server'}))field('net',k,t)
+ installed=c.build;$('buildInfo').textContent='Installed build '+installed+' · ESP32-WROOM';$('checkGit').disabled=false
  $('save').disabled=false
 }
 async function restart(route,data){
@@ -357,6 +362,49 @@ click('save',async()=>{
  if(!d.order)return note('Select at least one item')
  for(let k of ['stocks','coins'])d[k]=d[k].toUpperCase().replaceAll(' ','')
  await restart('save',d)
+})
+let installed=0,available
+const target='esp32-wroom-4mb-marquee'
+const repo='lsdave/esp32-marquee'
+async function github(url){
+ const res=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
+ if(!res.ok)throw Error('GitHub returned '+res.status+'. Retry later or upload a local file.')
+ return res
+}
+click('checkGit',async()=>{
+ $('checkGit').disabled=true;$('installGit').hidden=true
+ try{
+  $('gitInfo').textContent='Checking GitHub…'
+  const root='https://raw.githubusercontent.com/'+repo+'/main/'
+  const m=await (await github(root+'firmware.json')).json()
+  if(m.target!==target||!Number.isSafeInteger(m.build)||m.build<1||!Number.isSafeInteger(m.size)||m.size<10000||m.size>1966080||!/^[a-f0-9]{64}$/.test(m.sha256))throw Error('Incompatible update manifest')
+  available={...m,url:root+'Marquee-Web.bin?build='+m.build}
+  $('gitInfo').textContent=m.build>installed?'Build '+m.build+' available · '+Math.ceil(m.size/1024)+' KiB':'No newer build available.'
+  $('installGit').hidden=m.build<=installed
+ }catch(e){$('gitInfo').textContent='Check failed. '+e.message}
+ finally{$('checkGit').disabled=false}
+})
+click('installGit',async()=>{
+ const m=available
+ if(!m||m.build<=installed||!confirm('Install build '+m.build+' from '+repo+' and restart? Save edits first and keep power connected.'))return
+ busy=true
+ for(const id of ['checkGit','installGit','save','update'])$(id).disabled=true
+ try{
+  $('gitInfo').textContent='Downloading from GitHub…'
+  const blob=await (await github(m.url)).blob()
+  if(blob.size!==m.size||new Uint8Array(await blob.slice(0,1).arrayBuffer())[0]!==233)throw Error('Unexpected firmware file. Retry after GitHub refreshes its cache.')
+  const data=new FormData();data.append('file',blob,'Marquee-Web.bin')
+  $('gitInfo').textContent='Uploading and checking SHA-256 on the ESP32…'
+  const res=await fetch('/update',{method:'POST',headers:{'X-Marquee':'1','X-Firmware-SHA256':m.sha256},body:data})
+  const message=await res.text()
+  if(!res.ok)throw Error(message)
+  $('gitInfo').textContent=message
+  setTimeout(()=>location.reload(),10000)
+ }catch(e){
+  $('gitInfo').textContent='Update failed. '+e.message
+  busy=false
+  for(const id of ['checkGit','installGit','save','update'])$(id).disabled=false
+ }
 })
 click('update',async()=>{
  const f=$('file').files[0];if(!f||new Uint8Array(await f.slice(0,1).arrayBuffer())[0]!==233)return note('Choose an application binary')

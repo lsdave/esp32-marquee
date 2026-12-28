@@ -38,3 +38,11 @@ Use a Text Controller with Message (text) and Send and Clear (momentary buttons)
 
 ## Later updates
 After this USB upgrade, upload future compatible application binaries through Firmware update. Never upload a ZIP, bootloader, partition table or merged flash image there. Keep power connected and allow the board to reboot. A firmware upload may pause playback. To rebuild locally use PlatformIO with pio run. The resulting .pio/build/esp32dev/firmware.bin is the application. The USB installer uses the bundled binaries.
+
+## Dashboard updates from GitHub
+
+Install build 1 once through the existing manual upload. On build 1 or later, open **Firmware update → Check GitHub**. If a higher build is available, select **Install update** and confirm. Keep power connected until the device restarts. Reload to verify the installed build. The browser needs internet access and a connection to the marquee. No GitHub token is required.
+
+The dashboard fetches firmware.json and Marquee-Web.bin over HTTPS from the public lsdave/esp32-marquee main branch. The ESP32 checks the SHA-256 of the uploaded bytes against the manifest before activating the update. A stale cache can cause a mismatch. Wait a few minutes and retry. Manual upload remains available. The checksum checks file integrity, not publisher identity. Use a trusted LAN because the dashboard itself uses HTTP.
+
+For maintainers, increment MARQUEE_BUILD in src/version.h, run `pio run` then `python3 publish_build.py`. Commit the source, firmware.json and Marquee-Web.bin together. The dashboard only offers newer numbered builds.

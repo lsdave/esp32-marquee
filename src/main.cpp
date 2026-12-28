@@ -1,3 +1,4 @@
+#include "clockface.h"
 #include <Arduino.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -190,7 +191,8 @@ void render(uint32_t now){
  panel.fillScreen(0);
  panel.setCursor(x,0);
  panel.setTextColor(ink(player.active?"alert":"color"));
- panel.print(text);
+ if(clockCard && !player.active)drawClock(panel,text,ink("color"));
+ else panel.print(text);
  uint8_t* bytes=panel.getPixels();
  if(left){
   panel.fillRect(0,0,9,8,0);
@@ -222,7 +224,7 @@ void render(uint32_t now){
  }
  powerState=applyLimit(bytes,256,cfg["brightness"].as<unsigned>(),cfg["full"].as<unsigned>(),cfg["budget"].as<unsigned>());
  // Mask after limiting to keep the digits at constant brightness.
- if(hideColon)panel.fillRect(x+12,0,6,8,0);
+ if(hideColon)panel.fillRect(15,0,2,8,0);
  if(!player.active){
   unsigned sum=fade.mix(bytes,elapsed);
   if(fading)powerState.ma=256+(sum*cfg["full"].as<unsigned>()+764)/765;

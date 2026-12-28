@@ -1,3 +1,5 @@
+#include "version.h"
+#include <mbedtls/sha256.h>
 bool ap=false,mdns=false,uploaded=false;
 uint32_t rebootAt=0;
 String randomKey(){
@@ -57,14 +59,14 @@ bool valid(JsonDocument& d){
  return !d.overflowed();
 }
 void routes(){
- const char* headers[]={"X-Marquee"};
- web.collectHeaders(headers,1);
+ const char* headers[]={"X-Marquee","X-Firmware-SHA256"};
+ web.collectHeaders(headers,2);
  web.on("/",HTTP_GET,[]{if(authorized())web.send_P(200,"text/html; charset=utf-8",page);});
  web.on("/config",HTTP_GET,[]{
   if(!authorized())return;
   DynamicJsonDocument d(12288);d.set(cfg);exportMessages(d);
   for(auto k:{"key","pass","admin","token"})d.remove(k);
-  d["hasToken"]=*FINNHUB!=0;
+  d["build"]=MARQUEE_BUILD;d["hasToken"]=*FINNHUB!=0;
   String s;serializeJson(d,s);reply(s);
  });
  web.on("/timing",HTTP_POST,[]{
@@ -142,15 +144,39 @@ void routes(){
  });
  web.on("/update",HTTP_POST,[]{
   if(!authorized())return;
-  if(!uploaded)return reply("Update failed. Use the application binary.",400);
+  if(!uploaded)return reply("Update failed or checksum mismatch. Retry later or use the application binary.",400);
   reply("Firmware installed. Restarting.");rebootAt=millis()+800;
  },[]{
   if(!web.authenticate("admin",str("admin"))||web.header("X-Marquee")!="1")return;
   HTTPUpload &u=web.upload();
-  if(u.status==UPLOAD_FILE_START){uploaded=false;Update.begin(UPDATE_SIZE_UNKNOWN);}
-  else if(u.status==UPLOAD_FILE_WRITE){if(Update.write(u.buf,u.currentSize)!=u.currentSize)Update.abort();}
-  else if(u.status==UPLOAD_FILE_END)uploaded=Update.end(true);
-  else Update.abort();
+  static mbedtls_sha256_context hash;
+  static bool writing=false;
+  static String expected;
+  if(u.status==UPLOAD_FILE_START){
+   uploaded=false;
+   if(writing){Update.abort();mbedtls_sha256_free(&hash);}
+   expected=web.header("X-Firmware-SHA256");
+   writing=Update.begin(UPDATE_SIZE_UNKNOWN);
+   if(writing){
+    mbedtls_sha256_init(&hash);
+    if(mbedtls_sha256_starts_ret(&hash,0)!=0){
+     Update.abort();mbedtls_sha256_free(&hash);writing=false;
+    }
+   }
+  }else if(writing){
+   if(u.status==UPLOAD_FILE_WRITE){
+    if(mbedtls_sha256_update_ret(&hash,u.buf,u.currentSize)==0 &&
+       Update.write(u.buf,u.currentSize)==u.currentSize)return;
+   }else if(u.status==UPLOAD_FILE_END){
+    uint8_t digest[32];char hex[65];
+    if(mbedtls_sha256_finish_ret(&hash,digest)==0){
+     for(int i=0;i<32;i++)snprintf(hex+2*i,3,"%02x",digest[i]);
+     if(!expected.length()||expected==hex)uploaded=Update.end(true);
+    }
+   }
+   if(!uploaded)Update.abort();
+   mbedtls_sha256_free(&hash);writing=false;
+  }
  });
  web.begin();
 }
