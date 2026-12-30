@@ -46,3 +46,7 @@ Install build 1 once through the existing manual upload. On build 1 or later, op
 The dashboard fetches firmware.json and Marquee-Web.bin over HTTPS from the public lsdave/esp32-marquee main branch. The ESP32 checks the SHA-256 of the uploaded bytes against the manifest before activating the update. A stale cache can cause a mismatch. Wait a few minutes and retry. Manual upload remains available. The checksum checks file integrity, not publisher identity. Use a trusted LAN because the dashboard itself uses HTTP.
 
 For maintainers, increment MARQUEE_BUILD in src/version.h, run `pio run` then `python3 publish_build.py`. Commit the source, firmware.json and Marquee-Web.bin together. The dashboard only offers newer numbered builds.
+
+## Daily price colors
+
+Build 3 stores the first valid quote received each local calendar day for each enabled stock and cryptocurrency. Each subsequent refresh compares the live quote with the previous calendar day's saved sample. Higher prices display green, lower prices red. Ties, the first day and gaps use the playlist color. This comparison uses local observations, so weekends and holidays may reflect the last price provided by the exchange. The dashboard refresh intervals still control polling. Samples persist across normal restarts and OTA updates.

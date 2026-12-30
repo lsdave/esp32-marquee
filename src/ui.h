@@ -60,7 +60,7 @@ textarea{display:block;background:#101417;border:1px solid #405059;border-radius
 <button class="primary" id="applyTime">Save timing only</button>
 <p>Applies on the next appearance without restarting. Other edits still need Save &amp; restart.</p></details>
 <details><summary>Weather &amp; clock</summary><div id="wx" class="grid"></div><p>Weather by Open-Meteo · CC BY 4.0. Use a POSIX time zone such as UTC0 or EST5EDT,M3.2.0,M11.1.0.</p></details>
-<details><summary>Stocks &amp; crypto</summary><p>Up to five USD symbols per feed, separated by commas.</p><div id="quotes" class="grid"></div><label><input type="checkbox" id="forget"> Remove saved Finnhub token</label></details>
+<details><summary>Stocks &amp; crypto</summary><p>Green means above yesterday’s first local quote. Red means below. Unchanged prices and missing comparisons use the playlist color.</p><p>Up to five USD symbols per feed, separated by commas.</p><div id="quotes" class="grid"></div><label><input type="checkbox" id="forget"> Remove saved Finnhub token</label></details>
 <details><summary>Wi-Fi &amp; security</summary><p>Leave passwords blank to keep them. Leave the static IP blank for DHCP. Use a trusted network because HTTP is unencrypted.</p><div class="grid" id="net"></div><label><input id="openwifi" type="checkbox"> Clear Wi-Fi password for an open network</label></details>
 <details><summary>Firmware update</summary>
 <p id="buildInfo">Reading build…</p>

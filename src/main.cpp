@@ -16,7 +16,33 @@ Adafruit_NeoMatrix panel(32,8,PIN_LED,LAYOUT,NEO_GRB+NEO_KHZ800);
 WiFiUDP udp;
 Playback player;
 constexpr int stocks=sizeof STOCKS/sizeof *STOCKS, feeds=1+stocks+sizeof COINS/sizeof *COINS;
-struct FeedUpdate { int index; Card card; uint32_t at; };
+#include "quotes.h"
+struct FeedUpdate { int index; Card card; uint32_t at; int day; uint16_t color; };
+DailyQuote history[10]={};
+uint16_t tickerColor=0;
+void quoteKey(int slot,char* key){snprintf(key,12,"quote%d",slot);}
+void loadQuotes(){
+ for(int i=0;i<10;i++){
+  char key[12];quoteKey(i,key);
+  if(prefs.getBytesLength(key)==sizeof(DailyQuote))
+   prefs.getBytes(key,&history[i],sizeof(DailyQuote));
+ }
+}
+void trackQuote(FeedUpdate& u,const char* symbol,double price){
+ int base=u.index<=stocks?0:5;
+ int slot=quoteSlot(history+base,base?COINS:STOCKS,symbol);
+ if(slot<0||!u.day)return;
+ auto &q=history[base+slot];
+ if(strcmp(q.symbol,symbol)){
+  q=DailyQuote{};
+  snprintf(q.symbol,sizeof q.symbol,"%s",symbol);
+ }
+ if(q.observe(u.day,price)){
+  char key[12];quoteKey(base+slot,key);
+  if(prefs.putBytes(key,&q,sizeof q)!=sizeof q)Serial.println("Daily quote storage failed");
+ }
+ u.color=q.color(u.day,price);
+}
 QueueHandle_t mailbox;
 FeedUpdate cache[feeds]={};
 uint32_t period(int i){return 60000u*cfg[!i?"weather":i<=stocks?"market":"crypto"].as<unsigned>();}
@@ -45,6 +71,7 @@ bool fetch(int i){
  StaticJsonDocument<2048> doc;
  if(deserializeJson(doc,http.getStream()))return false;
  char line[100];
+ double price=0;
  Icon icon;
  if(!i){
   JsonVariant cur=doc["current"];
@@ -54,12 +81,13 @@ bool fetch(int i){
   const char* desc=w<2?"Clear":w<4?"Cloudy":w<50?"Fog":w>=95?"Storm":(w>=71&&w<=77)||w==85||w==86?"Snow":"Rain";
   snprintf(line,sizeof line,"%.0f%c %s",cur["temperature_2m"].as<double>(),FAHRENHEIT?'F':'C',desc);
  }else{
-  double price=i<=stocks?doc["c"].as<double>():doc["data"]["amount"].as<double>();
+  price=i<=stocks?doc["c"].as<double>():doc["data"]["amount"].as<double>();
   if(!isfinite(price)||price<=0)return false;
   snprintf(line,sizeof line,"%s $%.*f",symbol,price<1?6:2,price);
   icon=i<=stocks?CHART:tokenIcon(symbol);
  }
- FeedUpdate u={i,makeCard(line,icon),millis()};
+ FeedUpdate u={i,makeCard(line,icon),millis(),localDay(time(nullptr)),0};
+ if(i)trackQuote(u,symbol,price);
  return xQueueSend(mailbox,&u,0)==pdTRUE;
 }
 void pollFeeds(void*){
@@ -102,7 +130,7 @@ void scheduleItem(int pos){
  motion.plan(player.base,pos==3?secondsMs("tempHold"):0,pause,end,step?step:scrollMs,fixed?fixed:holdMs);
 }
 void nextCard(uint32_t now){
- clockCard=false;custom=nullptr;
+ clockCard=false;custom=nullptr;tickerColor=0;
  static int cursor=0;
  for(int j=0;j<countCards;j++){
   int pos=sequence[cursor++%countCards];
@@ -125,6 +153,7 @@ void nextCard(uint32_t now){
    if(!u.card.duration)continue;
    if(now-u.at>3*period(u.index)){u.card.duration=0;continue;}
    player.base=u.card;
+   if(u.index&&u.day==localDay(time(nullptr)))tickerColor=u.color;
   }
   scheduleItem(pos);player.start=now;return;
  }
@@ -190,7 +219,7 @@ void render(uint32_t now){
  else if(player.active && width>32-left)x=left-int(age>750?(age-750)/scrollMs:0);
  panel.fillScreen(0);
  panel.setCursor(x,0);
- panel.setTextColor(ink(player.active?"alert":"color"));
+ panel.setTextColor(player.active?ink("alert"):(tickerColor?tickerColor:ink("color")));
  if(clockCard && !player.active)drawClock(panel,text,ink("color"));
  else panel.print(text);
  uint8_t* bytes=panel.getPixels();
@@ -236,6 +265,7 @@ void render(uint32_t now){
 void setup(){
  Serial.begin(115200);
  configure();
+ loadQuotes();
  panel.begin();panel.setRemapFunction(mapLED);panel.setBrightness(255);panel.setTextWrap(false);
  mailbox=xQueueCreate(feeds,sizeof(FeedUpdate));
  configTzTime(str("zone"),"pool.ntp.org","time.google.com");
