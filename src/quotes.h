@@ -36,3 +36,11 @@ inline int quoteSlot(DailyQuote* history,const char* const* symbols,const char* 
  }
  return freeSlot;
 }
+
+#include <stdio.h>
+#include <math.h>
+inline void formatQuote(char* line,size_t size,const char* symbol,double price,bool crypto){
+ bool whole=crypto&&(!strcmp(symbol,"BTC")||!strcmp(symbol,"ETH"));
+ if(whole)snprintf(line,size,"%s $%.0f",symbol,round(price));
+ else snprintf(line,size,"%s $%.*f",symbol,price<1?6:2,price);
+}

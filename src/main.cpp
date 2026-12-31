@@ -83,7 +83,7 @@ bool fetch(int i){
  }else{
   price=i<=stocks?doc["c"].as<double>():doc["data"]["amount"].as<double>();
   if(!isfinite(price)||price<=0)return false;
-  snprintf(line,sizeof line,"%s $%.*f",symbol,price<1?6:2,price);
+  formatQuote(line,sizeof line,symbol,price,i>stocks);
   icon=i<=stocks?CHART:tokenIcon(symbol);
  }
  FeedUpdate u={i,makeCard(line,icon),millis(),localDay(time(nullptr)),0};

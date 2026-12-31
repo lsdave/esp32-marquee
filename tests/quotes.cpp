@@ -6,6 +6,12 @@ static int day(int year,int month,int date){
  return localDay(mktime(&t));
 }
 int main(){
+ char line[64];
+ formatQuote(line,sizeof line,"BTC",65000.49,true);assert(!strcmp(line,"BTC $65000"));
+ formatQuote(line,sizeof line,"ETH",3000.50,true);assert(!strcmp(line,"ETH $3001"));
+ formatQuote(line,sizeof line,"ETH",32.45,false);assert(!strcmp(line,"ETH $32.45"));
+ formatQuote(line,sizeof line,"SOL",120.50,true);assert(!strcmp(line,"SOL $120.50"));
+ formatQuote(line,sizeof line,"DOGE",0.125,true);assert(!strcmp(line,"DOGE $0.125000"));
  setenv("TZ","EST5EDT,M3.2.0,M11.1.0",1);tzset();
  assert(day(2025,1,1)==day(2024,12,31)+1);
  assert(day(2024,3,1)==day(2024,2,28)+2);
